@@ -1,2 +1,3 @@
-loadsphere.exe
-/scenarios
+node_modules/
+dist/
+build/

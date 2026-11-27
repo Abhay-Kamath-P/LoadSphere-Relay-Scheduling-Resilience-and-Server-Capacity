@@ -1,0 +1,25 @@
+{
+  "name": "loadsphere",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:engine": "powershell -ExecutionPolicy Bypass -File build-engine.ps1",
+    "start": "powershell -ExecutionPolicy Bypass -File start.ps1"
+  },
+  "dependencies": {
+    "lucide-react": "1.17.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "react-is": "19.2.7",
+    "recharts": "3.8.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.16",
+    "@types/react-dom": "19.2.3",
+    "typescript": "6.0.3",
+    "vite": "8.0.16"
+  }
+}
