@@ -111,7 +111,7 @@ export default function Scenarios(){
   const job=frame?.jobs.find(j=>j.id===selected);
   return <><div className="heading"><div><small>SIMULATION</small><h1>Scenario lab</h1></div>
     <b className="tick">Tick {String(frame?.tick??0).padStart(2,'0')}</b></div>
-    <section><div className="scenario-settings">
+    <section className="scenario-options"><div className="scenario-settings">
     <label>Scenario<select value={name} onChange={e=>{reset();setName(e.target.value as Preset);setTab('simulation');}}>{Object.entries(presets).map(([key,[title]])=><option key={key} value={key}>{title}</option>)}</select></label>
     <label>Routing policy<select value={policy} onChange={e=>{reset();setPolicy(e.target.value as Policy);}}>{Object.entries(policies).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>Playback speed<select value={ms} onChange={e=>setMs(+e.target.value)}><option value="900">Normal · 0.9 s/tick</option><option value="2400">Slow · 2.4 s/tick</option><option value="5000">Very slow · 5 s/tick</option></select></label>
@@ -123,10 +123,11 @@ export default function Scenarios(){
     <section><div className="playbar"><button disabled={!last} onClick={()=>{if(index===last)seek(0);play(!playing);}}>{playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pause':index===last?'Replay':'Play'}</button>
     <button className="secondary" disabled={index>=last} onClick={()=>{play(false);seek(index+1);}}><SkipForward size={15}/> Step</button><button className="secondary" onClick={reset}><RotateCcw size={15}/> Reset</button>
     <span>{frame.waiting} waiting · {frame.done}/{frame.jobs.length} complete</span></div>
+    <Flow pause={()=>play(false)} previous={run?.frames[index-1]} frame={frame} ms={ms} inspect={inspect}/>
+    {last>0&&<label className="scrubber">Tick {index} / {last}<input aria-label="Displayed tick" type="range" min="0" max={last} value={index} onChange={e=>{play(false);seek(+e.target.value);}}/></label>}
     <aside className="tick-narration" aria-live={playing?"off":"polite"}><h3>{index?'What happened during tick '+(index-1):'Before the first tick'}</h3>
     {describeTick(name,policy,scaling,frame,run?.frames[index-1]).map(line=><p key={line}>{line}</p>)}</aside>
-    <Flow pause={()=>play(false)} previous={run?.frames[index-1]} frame={frame} ms={ms} inspect={inspect}/>
-    {last>0&&<label className="scrubber">Tick {index} / {last}<input aria-label="Displayed tick" type="range" min="0" max={last} value={index} onChange={e=>{play(false);seek(+e.target.value);}}/></label>}</section>
+    </section>
     <div className="charts"><section><h2>Tick events</h2><p>{index?'Events processed during tick '+(index-1):'Initial state before tick 0'}</p>
     {frame.events.map((e,i)=><div key={i} className="event-row"><b>{eventNames[e.kind]??e.kind}</b>{e.job>0&&<button className="link-btn" onClick={()=>inspect(e.job)}>#{e.job}</button>}<span>{e.server?'Server '+e.server:''} {e.remaining!==undefined?' · '+e.remaining+' units left':''}</span></div>)}
     {!frame.events.length&&<span className="muted">{name==='capacity'?'Open Capacity sweep for the benchmark results.':'No events at this tick.'}</span>}</section>
