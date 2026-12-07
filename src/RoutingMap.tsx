@@ -6,8 +6,7 @@ type Packet = Dispatch & {expires:number; delay:number; travel:number};
 const inks = ['#a69aff','#4dd8bd','#ffc57c'];
 const rows = [42,110,178];
 
-export default function RoutingMap({nodes, events, online}: {nodes:Node[]; events?:Dispatch[]; online:boolean}) {
-  const [travel,setTravel]=useState(850);
+export default function RoutingMap({nodes, events, online, travel}: {nodes:Node[]; events?:Dispatch[]; online:boolean; travel:number}) {
   const [packets,setPackets]=useState<Packet[]>([]);
   const cursor=useRef<number | null>(null);
   useEffect(()=>{
@@ -23,7 +22,8 @@ export default function RoutingMap({nodes, events, online}: {nodes:Node[]; event
       return {...e,delay,travel,expires:now+delay+travel+100};
     })]);
   },[events,online,travel]);
-  return <section className="routing-map"><div className="playbar"><h2>Live request flow</h2><label>Animation speed <select value={travel} onChange={e=>setTravel(+e.target.value)}><option value="850">Normal</option><option value="2400">Slow</option><option value="5000">Very slow</option></select></label></div><p>Each moving dot follows a request assigned by the balancer.</p>
+  return <section className="routing-map"><div className="playbar"><h2>Live request flow</h2></div>
+    <p>Each dot is a request for the same work. The servers process it at different speeds. By default, A takes 80 ms, B takes 500 ms, and C takes 100 ms.</p>
     <svg viewBox="0 0 660 220" role="img" aria-label="Request paths from the client through LoadSphere to the backend servers">
       <path d="M92 110 H266" className="route-line"/>
       {nodes.map((n,i)=><g key={n.id}>

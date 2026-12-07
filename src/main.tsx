@@ -1,73 +1,11 @@
-import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowUpRight, CircleDot, Globe, Layers, Play, Server, SlidersHorizontal } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import RoutingMap, { type Dispatch } from './RoutingMap';
+import { CircleDot, Globe } from 'lucide-react';
 import Scenarios from './Scenarios';
 import './style.css';
 
-const policies = {
-  round_robin:'Round Robin', least_connections:'Least Connections',
-  weighted_least_load:'Weighted Least Load', adaptive_priority:'Adaptive Priority'
-};
-type Policy = keyof typeof policies;
-type Node = { id:string; port:number; healthy:boolean; active:number; completed:number; errors:number; avgMs:number };
-type Status = { algorithm:Policy; total:number; servers:Node[]; history:number[]; dispatches:Dispatch[] };
-type Entry = { id:number; server:string; status:number; durationMs:number };
-const colors = ['#6554de','#14a694','#e7a146'];
-async function api<T,>(path:string, options?:RequestInit):Promise<T> {
-  const r = await fetch(path,{...options,cache:'no-store'});
-  if (!r.ok) throw Error('HTTP '+r.status);
-  return r.json();
-}
 function App() {
-  const [data,setData]=useState<Status>(), [logs,setLogs]=useState<Entry[]>([]), [online,setOnline]=useState(false);
-  const [lab,setLab]=useState(window.location.hash==="#scenarios");
-  useEffect(()=>{const sync=()=>setLab(window.location.hash==="#scenarios");window.addEventListener("hashchange",sync);return ()=>window.removeEventListener("hashchange",sync);},[]);
-  const [priority,setPriority]=useState("mixed");
-  const [busy,setBusy]=useState(false), [changing,setChanging]=useState(false), [count,setCount]=useState(24), [notice,setNotice]=useState('');
-  useEffect(()=>{
-    let stopped=false, timer:ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const [status,entries]=await Promise.all([api<Status>('/api/status'),api<Entry[]>('/api/requests?limit=25')]);
-        if(!stopped){setData(status);setLogs(entries);setOnline(true);}
-      } catch { if(!stopped)setOnline(false); }
-      if(!stopped)timer=setTimeout(poll,1000);
-    }
-    void poll();return ()=>{stopped=true;clearTimeout(timer);};
-  },[]);
-  async function policy(value:Policy) {
-    setChanging(true);
-    try { await api('/api/algorithm',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({algorithm:value})});setData(await api<Status>('/api/status'));setNotice('Routing policy updated.'); }
-    catch {setNotice('Policy update failed. Check the backend connection.');}
-    finally {setChanging(false);}
-  }
-  async function burst() {
-    setBusy(true);setNotice('Sending '+count+' requests…');
-    let sent=0, failed=0;
-    async function lane() { while(sent<count){const level=priority==='mixed'?['low','normal','high'][sent%3]:priority; sent++;try{await api(data?.algorithm==='adaptive_priority'?'/proxy/work?priority='+level:'/proxy/work');}catch{failed++;}} }
-    await Promise.all(Array.from({length:6},lane));
-    setNotice((count-failed)+' of '+count+' requests succeeded.');setBusy(false);
-  }
-  const nodes=data?.servers??[], completed=nodes.reduce((s,n)=>s+n.completed,0);
-  const history=(data?.history??[]).map((rate,i)=>({time:i-59,rate}));
-  const stats=[
-    ['Total requests',data?.total,'Requests received'],
-    ['Throughput',data?.history.at(-1),'req/s · last full second'],
-    ['Mean latency',data && (completed?Math.round(nodes.reduce((s,n)=>s+n.avgMs*n.completed,0)/completed):0),'ms · upstream requests'],
-    ['Healthy servers',data && nodes.filter(n=>n.healthy).length+' / '+nodes.length,'Available for routing']
-  ];
-  return <><header><div className="wrap top"><b className="brand"><Globe/> LoadSphere</b><span className="divider"/>Traffic console<span className="env"><CircleDot size={15}/> Local environment</span></div></header>
-  <main className="wrap"><nav className="mode-nav"><a href="#live" aria-current={!lab?"page":undefined}>Live traffic</a><a href="#scenarios" aria-current={lab?"page":undefined}>Scenario lab</a></nav>{lab?<Scenarios/>:<><div className="heading"><div><small>MONITORING</small><h1>Traffic overview</h1></div><span className={'pill '+(online?'ok':'off')}><i/>{online?'Live telemetry':data?'Telemetry stale':'Connecting'}</span></div>
-  <section className="controls"><div className="label"><SlidersHorizontal size={18}/> Routing policy</div><select aria-label="Routing policy" value={data?.algorithm??'round_robin'} disabled={!online||changing} onChange={e=>void policy(e.target.value as Policy)}>{Object.entries(policies).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>{data?.algorithm==="adaptive_priority" && <label className="priority">Priority<select value={priority} onChange={e=>setPriority(e.target.value)}>{["mixed","low","normal","high"].map(p=><option key={p}>{p}</option>)}</select></label>}<div className="traffic"><select aria-label="Burst size" value={count} disabled={busy} onChange={e=>setCount(+e.target.value)}>{[6,24,60,120].map(n=><option key={n} value={n}>{n} requests</option>)}</select><button disabled={!online||busy} onClick={burst}><Play size={15}/>{busy?'Sending…':'Send burst'}</button></div></section>
-  {notice && <div role="status" className="notice">{notice}</div>}
-  <RoutingMap nodes={nodes} events={data?.dispatches} online={online}/>
-  <div className="stats">{stats.map(([label,value,caption],i)=>{const Icon=[Layers,Activity,ArrowUpRight,Server][i];return <article key={label}><span className="metric"><Icon size={16}/>{label}</span><strong>{value??'—'}</strong><span className="muted">{caption}</span></article>;})}</div>
-  <div className="charts"><section><h2>Request throughput</h2><p>Completed requests per second · last 60 seconds</p><div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={history} margin={{top:8,right:12,left:-24,bottom:0}}><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8374ec" stopOpacity={0.45}/><stop offset="100%" stopColor="#8374ec" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid vertical={false} strokeDasharray="3 4"/><XAxis dataKey="time" ticks={[-59,-45,-30,-15,0]} tickFormatter={v=>v===0?'Now':v+'s'}/><YAxis allowDecimals={false} domain={[0,'auto']}/><Tooltip/><Area type="linear" dataKey="rate" name="Requests/s" stroke="#6955db" strokeWidth={2} fill="url(#fade)" isAnimationActive={false}/></AreaChart></ResponsiveContainer></div></section>
-  <section><h2>Traffic distribution</h2><p>Completed requests by backend</p><div className="distribution"><div className="donut"><PieChart width={132} height={132}><Pie data={completed?nodes:[{completed:1}]} dataKey="completed" innerRadius={44} outerRadius={58} isAnimationActive={false}>{(completed?nodes:[null]).map((_,i)=><Cell key={i} fill={completed?colors[i]:'#ecebf4'}/>)}</Pie></PieChart><b>{completed}</b></div><div className="legend">{nodes.map((n,i)=><div key={n.id}><i style={{background:colors[i]}}/>Node {n.id}<b>{completed?Math.round(n.completed/completed*100):0}%</b></div>)}</div></div></section></div>
-  <section><h2>Backend pool</h2><div className="scroll"><table><thead><tr>{['Server','Endpoint','Health','Active','Completed','Errors','Avg. latency'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{nodes.map((n,i)=><tr key={n.id}><td><i className="dot" style={{background:colors[i]}}/>Node {n.id}</td><td><code>127.0.0.1:{n.port}</code></td><td><span className={'pill '+(n.healthy?'ok':'off')}>{n.healthy?'Healthy':'Unavailable'}</span></td><td>{n.active}</td><td>{n.completed}</td><td>{n.errors}</td><td>{n.avgMs} ms</td></tr>)}</tbody></table></div></section>
-  <section><h2>Recent requests</h2><p>Latest 25 proxy responses</p>{logs.length?<div className="scroll"><table><thead><tr>{['Request ID','Backend','HTTP status','Duration'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{logs.map(e=><tr key={e.id}><td>#{e.id}</td><td>{e.server==='-'?'Unassigned':'Node '+e.server}</td><td>{e.status}</td><td>{e.durationMs} ms</td></tr>)}</tbody></table></div>:<div className="empty">Send a burst to see the first routing decisions.</div>}</section>
-  </>}</main></>;
+  return <><header><div className="wrap top"><b className="brand"><Globe/> LoadSphere</b><span className="divider"/>Routing console<span className="env"><CircleDot size={15}/> Local environment</span></div></header>
+    <main className="wrap"><Scenarios/></main>
+  </>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
