@@ -8,7 +8,7 @@
 #include <string.h>
 #include <ctype.h>
 
-typedef struct { char method[12], path[512], body[256]; } Request;
+typedef struct { char method[12], path[512], body[2048]; } Request;
 static int send_all(SOCKET s,const char *data,int size) {
     while(size>0) {
         int n=send(s,data,size,0);

@@ -8,7 +8,7 @@ def start(name, *args):
     procs.append(proc)
     return proc
 def call(path, body=None):
-    req=urllib.request.Request('http://127.0.0.1:8080'+path, data=json.dumps(body).encode() if body else None, method='PUT' if body else 'GET')
+    req=urllib.request.Request('http://127.0.0.1:8080'+path, data=json.dumps(body,separators=(',',':')).encode() if body else None, method='PUT' if body else 'GET')
     with urllib.request.urlopen(req, timeout=6) as resp:
         return json.load(resp) if 'json' in resp.headers['Content-Type'] else resp.read()
 def wait_health(count):
@@ -24,6 +24,23 @@ try:
     wait_health(3)
     assert all(p.poll() is None for p in procs)
     assert b'LoadSphere' in call('/')
+    # Two three-unit jobs on a single server with two units per tick.
+    config=[0,2,1,0,3,1,42,0,2,1,2,2,2,2,2,2,2,2]
+    run=call('/api/simulate',config)
+    assert run['results']==[[0,2,2,1],[2,4,2,1]]
+    assert run['metrics']['wait']==1 and run['metrics']['p95']==4
+    assert run['distribution']==[[0,2],[2,4]] and run['utilization']==[100]
+    assert call('/api/simulate',config+[1,0,1])['metrics']['done']==0
+    assert call('/api/simulate',config+[1,0,1,4,0,0])['metrics']['elapsed']==7
+    for mode in range(4):
+        workload=[mode,100,8,2,0,3,4,2,3,1,1,2,3,4,5,6,7,8,5,0,1,11,0,0]
+        experiment=call('/api/simulate',workload)
+        assert experiment['metrics']['done']==100
+        assert experiment==call('/api/simulate',workload)
+        if mode==0: jobs=experiment['jobs']
+        assert experiment['jobs']==jobs
+    assert [r['rate'] for r in call('/api/benchmark',[8,2,12]) if r['pass']]==[1,2,3,4]
+    print('PASS: seeded experiments, metrics, outage replay and capacity sweep')
     assert [call('/proxy/work')['server'] for _ in range(6)]==list('ABCABC')
     call('/api/algorithm',{'algorithm':'least_connections'})
     with concurrent.futures.ThreadPoolExecutor(6) as pool:

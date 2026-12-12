@@ -1,5 +1,16 @@
 # LoadSphere
 
+On a fresh checkout, run `npm install`, `npm run build:engine`, and `npm run build` before the first `npm start`. Rebuild the engine and dashboard after updating from a previous version.
+
+Start **Guided demo** in Simulation Lab to present routing, unequal servers, policy comparison, failure and scaling. Space toggles playback and the arrow keys step through ticks when focus is outside the controls.
+
+The six recorded scenarios replay the bundled traces. Builder, Arena, Failures and Analytics use deterministic experiments generated in C. Live Playground sends actual HTTP requests to the three local workers and measures milliseconds. Capacity Lab benchmarks a shared FIFO pool that can finish multiple requests per tick. In a Builder experiment, each server processes one job per tick and discards spare capacity.
+
+## Experiment API
+
+- `PUT /api/simulate` accepts a JSON integer array containing policy (0–3 in UI order), request count, server count, arrival pattern (0–3), work (0 for mixed), priority (3 for mixed), seed, standby count, scaling threshold, scaling flag, then eight capacities. Append optional triples of tick, zero-based server index and failed flag. The response contains jobs, playback frames, per-job results, utilization and summary metrics. Each job result contains first start, finish, service ticks and final server ID. A missing start or finish is -1.
+- `PUT /api/benchmark` accepts `[unitsPerTick, unitsPerRequest, maximumArrivalRate]` and returns a row per arrival rate. Each row measures a 20-tick cohort and compares the first and last ten ticks of backlog.
+
 From PowerShell in this directory, run `npm start` and open the dashboard URL printed in the terminal (normally http://127.0.0.1:8080). If the default ports are occupied, the launcher tries the next local port group. Running npm start again prints the active dashboard address. The demo starts three local Windows backend processes. Press Ctrl+C to stop. Nodes A, B, and C take 80, 500, and 100 ms respectively. To change B's delay, run `.\start.ps1 -DelayB 900`.
 
 ## Development

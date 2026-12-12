@@ -126,7 +126,13 @@ static void proxy(SOCKET s,const char *path,int priority) {
 static void status_api(SOCKET s) {
     char out[12288]; DWORD sec=(GetTickCount()-clock_start)/1000;
     EnterCriticalSection(&lock);
-    int pos=snprintf(out,sizeof out,"{\"algorithm\":\"%s\",\"total\":%u,\"servers\":[",policy_names[policy],issued);
+    unsigned completed=0;
+    double latency=0;
+    for(int i=0;i<3;i++) {
+        completed+=servers[i].done;
+        latency+=servers[i].elapsed;
+    }
+    int pos=snprintf(out,sizeof out,"{\"algorithm\":\"%s\",\"total\":%u,\"meanMs\":%.0f,\"servers\":[",policy_names[policy],issued,completed?latency/completed:0);
     for(int i=0;i<3;i++) {
         Server p=servers[i];
         pos+=sprintf(out+pos,"%s{\"id\":\"%c\",\"port\":%d,\"healthy\":%s,\"active\":%d,\"completed\":%u,\"errors\":%u,\"avgMs\":%.1f}",i?",":"","ABC"[i],first_port+i,p.healthy?"true":"false",p.active,p.done,p.errors,p.done?p.elapsed/p.done:0);
@@ -160,7 +166,7 @@ static void asset(SOCKET s,const char *path) {
         if(strncmp(path,"/assets/",8) || strspn(path+8,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")!=strlen(path+8) || strstr(path,"..")) { json(s,404,"{}"); return; }
         snprintf(file,sizeof file,"dist%s",path);
         const char *ext=strrchr(path,'.');
-        type=ext && !strcmp(ext,".css")?"text/css":"text/javascript";
+        type=ext && !strcmp(ext,".css")?"text/css":ext && !strcmp(ext,".woff2")?"font/woff2":"text/javascript";
     }
     FILE *f=fopen(file,"rb"); if(!f) {json(s,404,"{\"error\":\"Asset missing\"}"); return;}
     fseek(f,0,SEEK_END); long size=ftell(f); rewind(f);
@@ -168,7 +174,12 @@ static void asset(SOCKET s,const char *path) {
     if(data && fread(data,1,size,f)==(size_t)size) reply(s,200,type,data,size); else json(s,503,"{}");
     free(data); fclose(f);
 }
+#include "simulation.h"
 static void handle(SOCKET s,Request *r) {
+    if(!strcmp(r->method,"PUT") && (!strcmp(r->path,"/api/simulate") || !strcmp(r->path,"/api/benchmark"))) {
+        simulation_api(s,r);
+        return;
+    }
     if(!strcmp(r->method,"PUT") && !strcmp(r->path,"/api/algorithm")) {
         char name[32]={0}; int consumed=0;
         sscanf(r->body," { \"algorithm\" : \"%31[a-z_]\" } %n",name,&consumed);

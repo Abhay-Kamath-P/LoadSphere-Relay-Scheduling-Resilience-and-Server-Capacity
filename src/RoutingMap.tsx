@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 export type Dispatch = {seq:number; id:number; server:string};
 type Node = {id:string; healthy:boolean; active:number};
 type Packet = Dispatch & {expires:number; delay:number; travel:number};
-const inks = ['#a69aff','#4dd8bd','#ffc57c'];
+const inks = ['#ebc6c6','#b3d2b9','#f1b49c'];
 const rows = [42,110,178];
 
 export default function RoutingMap({nodes, events, online, travel}: {nodes:Node[]; events?:Dispatch[]; online:boolean; travel:number}) {
@@ -24,17 +24,17 @@ export default function RoutingMap({nodes, events, online, travel}: {nodes:Node[
   },[events,online,travel]);
   return <section className="routing-map"><div className="playbar"><h2>Live request flow</h2></div>
     <p>Each dot is a request for the same work. The servers process it at different speeds. By default, A takes 80 ms, B takes 500 ms, and C takes 100 ms.</p>
-    <svg viewBox="0 0 660 220" role="img" aria-label="Request paths from the client through LoadSphere to the backend servers">
+    <svg viewBox="0 0 704 220" role="img" aria-label="Request paths from the client through LoadSphere to the backend servers">
       <path d="M92 110 H266" className="route-line"/>
       {nodes.map((n,i)=><g key={n.id}>
-        <path d={`M266 110 L516 ${rows[i]}`} className="route-line" style={{stroke:n.healthy?inks[i]:'#70728b',strokeDasharray:n.healthy?undefined:'5 5'}}/>
-        <rect x="506" y={rows[i]-26} width="146" height="52" rx="10" fill="#302f4f"/>
+        <path d={`M266 110 L516 ${rows[i]}`} className="route-line" style={{stroke:n.healthy?inks[i]:'#8989a1',strokeDasharray:n.healthy?undefined:'5 5'}}/>
+        <rect x="506" y={rows[i]-26} width="190" height="52" rx="10" fill="#3b3b5e"/>
         <circle cx="522" cy={rows[i]-4} r="4" fill={n.healthy?inks[i]:'#9695aa'}/>
         <text x="535" y={rows[i]} className="map-name">Node {n.id}</text>
         <text x="535" y={rows[i]+16} className="map-detail">{online?(n.healthy?'Healthy':'Unavailable'):'Last seen'} · {n.active} active</text>
       </g>)}
-      <circle cx="92" cy="110" r="9" fill="#c7c0ff"/><text x="92" y="143" textAnchor="middle" className="map-name">Client</text>
-      <circle cx="266" cy="110" r="16" fill="#6556bf" stroke="#c9c0ff" strokeWidth="2"/><text x="266" y="151" textAnchor="middle" className="map-name">LoadSphere</text>
+      <circle cx="92" cy="110" r="9" fill="#f4f0eb"/><text x="92" y="143" textAnchor="middle" className="map-name">Client</text>
+      <circle cx="266" cy="110" r="16" fill="#d5b0b0" stroke="#f4f0eb" strokeWidth="2"/><text x="266" y="151" textAnchor="middle" className="map-name">LoadSphere</text>
       {online && packets.map(p=>{
         const i=nodes.findIndex(n=>n.id===p.server);
         if(i<0)return null;
